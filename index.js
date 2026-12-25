@@ -70,6 +70,16 @@ async function send(chatId, text, reply_markup) {
 async function wallet(userId) {
   return api("/v1/wallet/telegram/" + encodeURIComponent(String(userId)));
 }
+
+async function showBuyMenu(chatId) {
+  const result = await api("/public/store", "GET", undefined, true);
+  const store = result.store || {};
+  if (!store.pixEnabled || Number(store.roomPrice) <= 0) {
+    return send(chatId, "A loja ainda não está configurada pelo proprietário. Tente novamente mais tarde.");
+  }
+  return send(chatId, "Escolha quantas salas deseja comprar:", buyKeyboard());
+}
+
 async function showWallet(chatId, userId) {
   const result = await wallet(userId);
   await send(chatId, "<b>ZYPhor Salas — Meu saldo</b>\nVocê tem <b>" + result.balance + " salas</b> disponíveis.\nBônus inicial: 10 salas, concedido uma única vez.", homeKeyboard());
@@ -77,7 +87,8 @@ async function showWallet(chatId, userId) {
 async function showModes(chatId, userId) {
   const balance = await wallet(userId);
   if (balance.balance < 1) {
-    await send(chatId, "<b>Seu saldo acabou.</b>\nEscolha um pacote para comprar mais salas:", buyKeyboard());
+    await send(chatId, "<b>Seu saldo acabou.</b>");
+    await showBuyMenu(chatId);
     return;
   }
   const result = await api("/v1/modes?limit=100");
@@ -120,7 +131,7 @@ async function handleCallback(query) {
   await telegram("answerCallbackQuery", { callback_query_id: query.id });
   if (data === "menu:create") return showModes(chatId, userId);
   if (data === "menu:wallet") return showWallet(chatId, userId);
-  if (data === "menu:buy") return send(chatId, "Escolha a quantidade de salas:", buyKeyboard());
+  if (data === "menu:buy") return showBuyMenu(chatId);
   if (data === "menu:rotation") {
     const result = await api("/public/rotation", "GET", undefined, true);
     const rotation = result.rotation || {};
@@ -158,7 +169,7 @@ async function handleMessage(message) {
     return send(chatId, "<b>ZYPhor Salas</b>\nGerencie suas salas, consulte saldo e compre novos pacotes.", homeKeyboard());
   }
   if (text === "/saldo") return showWallet(chatId, userId);
-  if (text === "/comprar") return send(chatId, "Escolha quantas salas deseja comprar:", buyKeyboard());
+  if (text === "/comprar") return showBuyMenu(chatId);
   if (text === "/criar") return showModes(chatId, userId);
   if (text === "/rotacao") {
     const result = await api("/public/rotation", "GET", undefined, true);
@@ -191,7 +202,7 @@ async function handleMessage(message) {
       sessions.delete(String(userId));
       return send(chatId, "<b>Sala registrada!</b>\nModo: " + html(session.modeId) + "\nID: " + html(parts[0]) + "\nSaldo restante: " + result.balance);
     } catch (error) {
-      if (error.status === 402) return send(chatId, "Seu saldo acabou. Escolha um pacote para continuar:", buyKeyboard());
+      if (error.status === 402) { await send(chatId, "Seu saldo acabou."); return showBuyMenu(chatId); }
       return send(chatId, "Não foi possível registrar: " + html(error.message));
     }
   }
