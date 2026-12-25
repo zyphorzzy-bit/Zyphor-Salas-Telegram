@@ -143,6 +143,8 @@ async function handleCallback(query) {
       const result = await api("/v1/purchases/" + match[2] + "/" + match[1], "POST", {});
       if (match[1] === "approve" && result.purchase.platform === "telegram") {
         await send(result.purchase.userId, "Pagamento confirmado! Foram adicionadas " + result.purchase.quantity + " salas ao seu saldo.");
+        notified.add(result.purchase.id);
+        await saveState();
       }
       return send(chatId, match[1] === "approve" ? "Compra confirmada e saldo creditado." : "Compra recusada.");
     }
